@@ -10,9 +10,11 @@
     "start": "npm --prefix server start",
     "build": "npm --prefix client run build",
     "test": "npm --prefix server test",
+    "test:e2e": "playwright test",
     "install:all": "npm install && npm --prefix client install && npm --prefix server install"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^9.1.2"
   }
 }
