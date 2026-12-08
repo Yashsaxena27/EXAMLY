@@ -1,0 +1,219 @@
+import Question from '../models/Question.js';
+import User from '../models/User.js';
+import Attempt from '../models/Attempt.js';
+import { AppError } from '../middleware/errorHandler.js';
+import { serializeAdminQuestion } from '../utils/serializers.js';
+
+export async function getAdminDashboard(_req, res, next) {
+  try {
+    const [
+      totalStudents,
+      totalQuestions,
+      activeQuestions,
+      totalSubmittedAttempts,
+      scoreAgg,
+      recentAttemptsRaw,
+    ] = await Promise.all([
+      User.countDocuments({ role: 'student' }),
+      Question.countDocuments(),
+      Question.countDocuments({ isActive: true }),
+      Attempt.countDocuments({ status: 'submitted' }),
+      Attempt.aggregate([
+        { $match: { status: 'submitted' } },
+        {
+          $project: {
+            score: 1,
+            totalQuestions: { $size: '$questions' },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            avgScore: { $avg: '$score' },
+            avgPercentage: {
+              $avg: {
+                $cond: [
+                  { $gt: ['$totalQuestions', 0] },
+                  { $multiply: [{ $divide: ['$score', '$totalQuestions'] }, 100] },
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
+      Attempt.find({ status: 'submitted' })
+        .sort({ submittedAt: -1 })
+        .limit(8)
+        .populate('userId', 'name email')
+        .lean(),
+    ]);
+
+    const averageScore = scoreAgg[0]?.avgScore
+      ? Number(scoreAgg[0].avgScore.toFixed(2))
+      : 0;
+    const averagePercentage = scoreAgg[0]?.avgPercentage
+      ? Math.round(scoreAgg[0].avgPercentage)
+      : 0;
+
+    const recentAttempts = recentAttemptsRaw.map((attempt) => ({
+      id: String(attempt._id),
+      studentName: attempt.userId?.name || 'Unknown Student',
+      studentEmail: attempt.userId?.email || '',
+      score: attempt.score,
+      totalQuestions: attempt.questions?.length || 10,
+      percentage:
+        attempt.questions?.length > 0
+          ? Math.round((attempt.score / attempt.questions.length) * 100)
+          : 0,
+      submittedAt: attempt.submittedAt,
+      timeTakenSeconds: attempt.timeTakenSeconds,
+    }));
+
+    return res.status(200).json({
+      stats: {
+        totalStudents,
+        totalQuestions,
+        activeQuestions,
+        totalSubmittedAttempts,
+        averageScore,
+        averagePercentage,
+      },
+      recentAttempts,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function listQuestions(req, res, next) {
+  try {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(
+      100,
+      Math.max(1, Number.parseInt(req.query.limit, 10) || 50)
+    );
+    const filter = {};
+
+    if (req.query.category && req.query.category !== 'all') {
+      filter.category = req.query.category;
+    }
+    if (req.query.difficulty && req.query.difficulty !== 'all') {
+      filter.difficulty = req.query.difficulty;
+    }
+    if (req.query.isActive === 'true') {
+      filter.isActive = true;
+    } else if (req.query.isActive === 'false') {
+      filter.isActive = false;
+    }
+    if (req.query.search?.trim()) {
+      const escaped = req.query.search
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.questionText = { $regex: escaped, $options: 'i' };
+    }
+
+    const [questions, total] = await Promise.all([
+      Question.find(filter)
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Question.countDocuments(filter),
+    ]);
+
+    return res.status(200).json({
+      questions: questions.map(serializeAdminQuestion),
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / limit)),
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function createQuestion(req, res, next) {
+  try {
+    const {
+      questionText,
+      options,
+      correctOptionIndex,
+      explanation,
+      category,
+      difficulty,
+      isActive,
+    } = req.body;
+
+    const question = await Question.create({
+      questionText,
+      options,
+      correctOptionIndex,
+      explanation,
+      category,
+      difficulty,
+      isActive,
+    });
+
+    return res.status(201).json({
+      question: serializeAdminQuestion(question),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function updateQuestion(req, res, next) {
+  try {
+    const allowedFields = [
+      'questionText',
+      'options',
+      'correctOptionIndex',
+      'explanation',
+      'category',
+      'difficulty',
+      'isActive',
+    ];
+
+    const updates = {};
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    }
+
+    const question = await Question.findByIdAndUpdate(
+      req.params.id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    );
+
+    if (!question) {
+      return next(new AppError('Question not found', 404));
+    }
+
+    return res.status(200).json({
+      question: serializeAdminQuestion(question),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function deleteQuestion(req, res, next) {
+  try {
+    const question = await Question.findByIdAndDelete(req.params.id);
+    if (!question) {
+      return next(new AppError('Question not found', 404));
+    }
+
+    return res.status(200).json({
+      message: 'Question deleted successfully',
+      deletedId: String(question._id),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
