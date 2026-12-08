@@ -94,22 +94,28 @@ export async function listQuestions(req, res, next) {
       Math.max(1, Number.parseInt(req.query.limit, 10) || 50)
     );
     const filter = {};
+    const category =
+      typeof req.query.category === 'string' ? req.query.category.trim() : '';
+    const difficulty =
+      typeof req.query.difficulty === 'string' ? req.query.difficulty.trim() : '';
+    const isActiveParam =
+      typeof req.query.isActive === 'string' ? req.query.isActive.trim() : '';
+    const searchParam =
+      typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
-    if (req.query.category && req.query.category !== 'all') {
-      filter.category = req.query.category;
+    if (category && category !== 'all') {
+      filter.category = category;
     }
-    if (req.query.difficulty && req.query.difficulty !== 'all') {
-      filter.difficulty = req.query.difficulty;
+    if (difficulty && difficulty !== 'all') {
+      filter.difficulty = difficulty;
     }
-    if (req.query.isActive === 'true') {
+    if (isActiveParam === 'true') {
       filter.isActive = true;
-    } else if (req.query.isActive === 'false') {
+    } else if (isActiveParam === 'false') {
       filter.isActive = false;
     }
-    if (req.query.search?.trim()) {
-      const escaped = req.query.search
-        .trim()
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (searchParam) {
+      const escaped = searchParam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.questionText = { $regex: escaped, $options: 'i' };
     }
 

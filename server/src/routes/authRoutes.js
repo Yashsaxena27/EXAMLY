@@ -6,13 +6,13 @@ import {
   register,
 } from '../controllers/authController.js';
 import { authenticate } from '../middleware/auth.js';
-import { loginLimiter } from '../middleware/rateLimiters.js';
+import { loginLimiter, registerLimiter } from '../middleware/rateLimiters.js';
 import { validate } from '../middleware/validate.js';
 import { loginSchema, registerSchema } from '../validators/authValidators.js';
 
 const router = Router();
 
-router.post('/register', validate(registerSchema), register);
+router.post('/register', registerLimiter, validate(registerSchema), register);
 router.post('/login', loginLimiter, validate(loginSchema), login);
 router.post('/logout', logout);
 router.get('/me', authenticate, getMe);
