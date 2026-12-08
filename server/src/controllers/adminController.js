@@ -187,7 +187,7 @@ export async function updateQuestion(req, res, next) {
     const question = await Question.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
 
     if (!question) {

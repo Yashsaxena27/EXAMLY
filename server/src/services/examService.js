@@ -96,7 +96,7 @@ export async function finalizeAttemptAtomic(
         },
         $inc: { __v: 1 },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (updated) {
@@ -262,7 +262,7 @@ export async function saveAnswerAtomic(
       $set: { 'questions.$.selectedOptionIndex': selectedOptionIndex },
       $inc: { __v: 1 },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updated) {
