@@ -166,15 +166,26 @@ Run the backend Vitest + Supertest integration suite (uses `mongodb-memory-serve
 npm test
 ```
 
+Run the Playwright end-to-end browser suite (tests production build served by Express):
+
+```bash
+npm run build
+npm run test:e2e
+```
+
 Build the frontend production bundle:
 
 ```bash
 npm run build
 ```
 
-## Deployment Preparation
+## Deployment Preparation (Render Single-Origin)
 
-1. Set `NODE_ENV=production`, a strong `JWT_SECRET`, `MONGODB_URI`, and the production `CLIENT_URL` in your server environment.
-2. Build the frontend (`npm run build`) and serve `client/dist/` via your static host or CDN (or configure CORS to allow your frontend domain with `credentials: true`).
-3. Ensure HTTPS is enabled so `Secure` cookies are transmitted properly.
-4. Run `npm --prefix server run seed:questions` and `npm --prefix server run seed:admin` against the production database.
+EXAMLY is configured for single-origin deployment on Render via [render.yaml](render.yaml). In production (`NODE_ENV=production`), Express serves the Vite build from `client/dist/` while routing `/api/*` to the backend API (and returning JSON `404` for unknown `/api/*` routes).
+
+1. Connect the GitHub repository in Render (Blueprint from `render.yaml` or Web Service).
+2. Set Build Command: `npm run install:all && npm run build`
+3. Set Start Command: `npm start`
+4. Set Health Check Path: `/api/health`
+5. Configure production environment variables in Render (`NODE_ENV=production`, `MONGODB_URI`, `JWT_SECRET`, `CLIENT_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`).
+6. Run `npm --prefix server run seed:questions` and `npm --prefix server run seed:admin` against the production database.
