@@ -9,6 +9,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "seed:questions": "node src/seeds/seedQuestions.js",
+    "seed:school": "node src/seeds/seedSchoolQuestions.js",
     "seed:admin": "node src/seeds/seedAdmin.js",
     "test": "vitest run"
   },

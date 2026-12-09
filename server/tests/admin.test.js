@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import Question from '../src/models/Question.js';
 import { SEED_QUESTIONS } from '../src/seeds/questionsData.js';
+import { SCHOOL_SEED_QUESTIONS } from '../src/seeds/schoolQuestionsData.js';
 import { validateSeedCatalog } from '../src/seeds/seedQuestions.js';
+import { seedSchoolQuestions } from '../src/seeds/seedSchoolQuestions.js';
 import {
   clearTestDatabase,
   createAdminAgent,
@@ -116,5 +118,23 @@ describe('Admin APIs & Seeding', () => {
       `/api/admin/questions/${createdId}`
     );
     expect(deleteRes.status).toBe(200);
+  });
+
+  it('seeds 20 active school-level MCQs idempotently with Class 10 and Class 12 categories', async () => {
+    expect(SCHOOL_SEED_QUESTIONS).toHaveLength(20);
+
+    const serialized = JSON.stringify(SCHOOL_SEED_QUESTIONS);
+    expect(serialized).not.toMatch(/javascript|react|node\.js|express|mongodb/i);
+
+    const firstRun = await seedSchoolQuestions();
+    expect(firstRun.totalCatalog).toBe(20);
+    expect(firstRun.inserted).toBe(20);
+
+    const secondRun = await seedSchoolQuestions();
+    expect(secondRun.inserted).toBe(0);
+    expect(secondRun.unchanged).toBe(20);
+
+    const activeCount = await Question.countDocuments({ isActive: true });
+    expect(activeCount).toBe(20);
   });
 });

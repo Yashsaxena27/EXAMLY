@@ -4,6 +4,15 @@ import Alert from './Alert.jsx';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
 const CATEGORY_SUGGESTIONS = [
+  'Class 10 - Mathematics',
+  'Class 10 - Science',
+  'Class 10 - English',
+  'Class 10 - General Knowledge',
+  'Class 10 - Social Studies',
+  'Class 12 - Mathematics',
+  'Class 12 - Science',
+  'Class 12 - English',
+  'Class 12 - General Knowledge',
   'JavaScript',
   'React',
   'Node.js',
