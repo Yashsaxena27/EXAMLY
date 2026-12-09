@@ -1,5 +1,10 @@
 import { Router } from 'express';
 import {
+  getAdminAnalyticsOverview,
+  getAdminAttemptAnalytics,
+  getAdminCategoryAnalytics,
+} from '../controllers/analyticsController.js';
+import {
   createQuestion,
   deleteQuestion,
   getAdminDashboard,
@@ -20,6 +25,9 @@ const router = Router();
 router.use(authenticate, requireAdmin);
 
 router.get('/dashboard', getAdminDashboard);
+router.get('/analytics/overview', getAdminAnalyticsOverview);
+router.get('/analytics/categories', getAdminCategoryAnalytics);
+router.get('/analytics/attempts', getAdminAttemptAnalytics);
 router.get('/audit-logs', getAuditLogs);
 router.get('/questions', listQuestions);
 router.post(

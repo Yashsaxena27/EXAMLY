@@ -122,6 +122,8 @@ attemptSchema.index(
 );
 
 attemptSchema.index({ userId: 1, createdAt: -1 });
+attemptSchema.index({ status: 1, submittedAt: -1 });
+attemptSchema.index({ userId: 1, status: 1, submittedAt: -1 });
 
 const Attempt = mongoose.model('Attempt', attemptSchema);
 
