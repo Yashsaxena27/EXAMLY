@@ -3,6 +3,7 @@ import {
   getAdminAnalyticsOverview,
   getAdminAttemptAnalytics,
   getAdminCategoryAnalytics,
+  getAdminStudents,
 } from '../controllers/analyticsController.js';
 import {
   createQuestion,
@@ -28,6 +29,7 @@ router.get('/dashboard', getAdminDashboard);
 router.get('/analytics/overview', getAdminAnalyticsOverview);
 router.get('/analytics/categories', getAdminCategoryAnalytics);
 router.get('/analytics/attempts', getAdminAttemptAnalytics);
+router.get('/students', getAdminStudents);
 router.get('/audit-logs', getAuditLogs);
 router.get('/questions', listQuestions);
 router.post(

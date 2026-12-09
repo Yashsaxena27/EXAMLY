@@ -118,4 +118,38 @@ describe('Authentication & Authorization', () => {
     expect(dashOk.status).toBe(200);
     expect(dashOk.body.stats.totalStudents).toBe(1);
   });
+
+  it('allows authenticated users to update profile name and change password securely', async () => {
+    const { agent } = await registerStudentAgent({
+      name: 'Original Name',
+      email: 'settings@example.com',
+      password: 'OldPassword123!',
+    });
+
+    const profileRes = await agent
+      .patch('/api/auth/me')
+      .send({ name: 'Updated Name', role: 'admin' });
+    expect(profileRes.status).toBe(200);
+    expect(profileRes.body.user.name).toBe('Updated Name');
+    expect(profileRes.body.user.role).toBe('student');
+
+    const badPassRes = await agent.patch('/api/auth/password').send({
+      currentPassword: 'WrongPassword!',
+      newPassword: 'NewPassword123!',
+    });
+    expect(badPassRes.status).toBe(401);
+
+    const okPassRes = await agent.patch('/api/auth/password').send({
+      currentPassword: 'OldPassword123!',
+      newPassword: 'NewPassword123!',
+    });
+    expect(okPassRes.status).toBe(200);
+
+    await agent.post('/api/auth/logout');
+    const relogin = await request(app).post('/api/auth/login').send({
+      email: 'settings@example.com',
+      password: 'NewPassword123!',
+    });
+    expect(relogin.status).toBe(200);
+  });
 });

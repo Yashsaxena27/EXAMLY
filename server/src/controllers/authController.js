@@ -170,3 +170,49 @@ export function getCsrfToken(req, res) {
   const token = req.cookies?.[CSRF_COOKIE_NAME] || issueCsrfCookie(res);
   return res.status(200).json({ csrfToken: token });
 }
+
+export async function updateProfile(req, res, next) {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.user._id,
+      { $set: { name: req.body.name } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!user) {
+      return next(new AppError('Account no longer exists', 404));
+    }
+
+    return res.status(200).json({
+      user: serializeUser(user),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function changePassword(req, res, next) {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) {
+      return next(new AppError('Account no longer exists', 404));
+    }
+
+    const matches = await user.comparePassword(currentPassword);
+    if (!matches) {
+      return next(new AppError('Current password is incorrect', 401));
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    const token = signAuthToken(user._id);
+    setAuthCookie(res, token);
+
+    return res.status(200).json({
+      message: 'Password updated successfully',
+    });
+  } catch (error) {
+    return next(error);
+  }
+}

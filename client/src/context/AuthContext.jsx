@@ -47,6 +47,10 @@ export function AuthProvider({ children }) {
     }
   }, []);
 
+  const updateUser = useCallback((nextUser) => {
+    setUser(nextUser);
+  }, []);
+
   const value = {
     user,
     loading,
@@ -55,6 +59,7 @@ export function AuthProvider({ children }) {
     login,
     register,
     logout,
+    updateUser,
     restoreSession,
   };
 

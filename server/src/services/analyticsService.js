@@ -460,3 +460,93 @@ export async function getStudentPerformanceAnalytics(userId) {
     difficultyBreakdown,
   };
 }
+
+export async function getAdminStudents({
+  page = 1,
+  limit = 20,
+  search = '',
+} = {}) {
+  const safePage = Math.max(1, Number.parseInt(page, 10) || 1);
+  const safeLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
+  const filter = { role: 'student' };
+
+  if (typeof search === 'string' && search.trim()) {
+    const escaped = search
+      .trim()
+      .slice(0, 120)
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    filter.$or = [
+      { name: { $regex: escaped, $options: 'i' } },
+      { email: { $regex: escaped, $options: 'i' } },
+    ];
+  }
+
+  const [students, total] = await Promise.all([
+    User.find(filter)
+      .select('name email createdAt')
+      .sort({ createdAt: -1 })
+      .skip((safePage - 1) * safeLimit)
+      .limit(safeLimit)
+      .lean(),
+    User.countDocuments(filter),
+  ]);
+
+  const studentIds = students.map((s) => s._id);
+  const attemptStats =
+    studentIds.length > 0
+      ? await Attempt.aggregate([
+          { $match: { userId: { $in: studentIds } } },
+          {
+            $group: {
+              _id: '$userId',
+              submittedCount: {
+                $sum: { $cond: [{ $eq: ['$status', 'submitted'] }, 1, 0] },
+              },
+              inProgressCount: {
+                $sum: { $cond: [{ $eq: ['$status', 'in_progress'] }, 1, 0] },
+              },
+              bestScore: {
+                $max: {
+                  $cond: [{ $eq: ['$status', 'submitted'] }, '$score', null],
+                },
+              },
+              avgScore: {
+                $avg: {
+                  $cond: [{ $eq: ['$status', 'submitted'] }, '$score', null],
+                },
+              },
+              lastAttemptAt: { $max: '$createdAt' },
+            },
+          },
+        ])
+      : [];
+
+  const statsMap = new Map(attemptStats.map((s) => [String(s._id), s]));
+
+  const formatted = students.map((student) => {
+    const st = statsMap.get(String(student._id));
+    return {
+      id: String(student._id),
+      name: student.name,
+      email: student.email,
+      createdAt: student.createdAt,
+      submittedAttempts: st?.submittedCount || 0,
+      inProgressAttempts: st?.inProgressCount || 0,
+      bestScore: st?.bestScore ?? 0,
+      averageScore: st?.avgScore !== null && st?.avgScore !== undefined
+        ? roundMetric(st.avgScore, 1)
+        : 0,
+      lastAttemptAt: st?.lastAttemptAt || null,
+    };
+  });
+
+  return {
+    students: formatted,
+    pagination: {
+      page: safePage,
+      limit: safeLimit,
+      total,
+      totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+    },
+  };
+}

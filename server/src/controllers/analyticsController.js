@@ -42,3 +42,17 @@ export async function getStudentAnalytics(req, res, next) {
     return next(error);
   }
 }
+
+export async function getAdminStudents(req, res, next) {
+  try {
+    const { page, limit, search } = req.query;
+    const data = await analyticsService.getAdminStudents({
+      page,
+      limit,
+      search,
+    });
+    return res.status(200).json(data);
+  } catch (error) {
+    return next(error);
+  }
+}

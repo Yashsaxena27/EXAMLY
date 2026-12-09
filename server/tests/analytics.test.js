@@ -134,5 +134,13 @@ describe('Database-Backed Analytics (Admin & Student)', () => {
     expect(studentBRes.body.completion.inProgressAttempts).toBe(1);
     expect(studentBRes.body.completion.completionRate).toBe(0);
     expect(studentBRes.body.scoreHistory).toHaveLength(0);
+
+    // Admin students roster endpoint
+    const studentsListRes = await adminAgent.get('/api/admin/students?search=analytics.a');
+    expect(studentsListRes.status).toBe(200);
+    expect(studentsListRes.body.students).toHaveLength(1);
+    expect(studentsListRes.body.students[0].submittedAttempts).toBe(1);
+    expect(studentsListRes.body.students[0].bestScore).toBe(4);
+    expect(JSON.stringify(studentsListRes.body)).not.toContain('password');
   });
 });

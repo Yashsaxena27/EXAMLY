@@ -37,3 +37,8 @@ export async function fetchAttemptHistory({ page = 1, limit = 10 } = {}) {
   const { data } = await api.get('/history', { params: { page, limit } });
   return data;
 }
+
+export async function fetchStudentAnalytics() {
+  const { data } = await api.get('/history/analytics');
+  return data;
+}

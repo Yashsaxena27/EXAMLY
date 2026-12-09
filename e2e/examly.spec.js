@@ -302,4 +302,86 @@ test.describe('EXAMLY End-to-End Browser Verification', () => {
       consoleErrors.every((msg) => /status of 401 \(Unauthorized\)/.test(msg))
     ).toBe(true);
   });
+
+  test('landing page preview, settings profile update, exam flagging, result filters, and admin analytics/students/audit views', async ({
+    page,
+  }) => {
+    const { pageErrors, consoleErrors } = attachErrorCollectors(page);
+
+    // 1. Landing page interactive preview
+    await page.goto('/');
+    await expect(
+      page.getByRole('heading', { name: /Examinations,\s*Simplified\./i })
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Save & Next' }).click();
+    await expect(page.getByText('Question 2', { exact: true })).toBeVisible();
+
+    // 2. Register student, update profile in Settings, flag question in Exam, check Result filters
+    const email = `redesign.e2e.${Date.now()}@example.com`;
+    await page.goto('/register');
+    await page.getByLabel('Full name').fill('Redesign Student');
+    await page.getByLabel('Email address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('StudentPass123!');
+    await page.getByLabel('Confirm password').fill('StudentPass123!');
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByLabel('Full name').fill('Redesign Student Updated');
+    await page.getByRole('button', { name: 'Save Profile' }).click();
+    await expect(page.getByText('Profile name updated successfully.')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(
+      page.getByRole('heading', { name: /Welcome back, Redesign Student Updated/i })
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Start Examination' }).click();
+    await expect(page).toHaveURL(/\/exam\/[a-f0-9]{24}$/);
+    await page.getByRole('button', { name: 'Flag for review' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Flagged', exact: true })
+    ).toBeVisible();
+
+    await page.getByRole('button', { name: 'Submit Exam', exact: true }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Submit Examination' })
+      .click();
+    await expect(page).toHaveURL(/\/exam\/[a-f0-9]{24}\/result$/);
+
+    await page.getByRole('button', { name: /Unanswered \(10\)/i }).click();
+    await expect(page.getByText('Detailed Question Review')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Logout' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    // 3. Admin navigates Students, Analytics, and Audit Logs
+    await page.getByLabel('Email address').fill('admin-e2e@examly.test');
+    await page.getByLabel('Password', { exact: true }).fill('AdminE2EPassword123!');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+
+    await page.getByRole('link', { name: 'Students', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/students$/);
+    await expect(page.getByText('Redesign Student Updated')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Analytics', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/analytics$/);
+    await expect(
+      page.getByRole('heading', { name: 'Examination Analytics' })
+    ).toBeVisible();
+
+    await page.getByRole('link', { name: 'Audit Logs', exact: true }).click();
+    await expect(page).toHaveURL(/\/admin\/audit-logs$/);
+    await expect(
+      page.locator('table').getByText('EXAM_SUBMITTED').first()
+    ).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(
+      consoleErrors.every((msg) => /status of 401 \(Unauthorized\)/.test(msg))
+    ).toBe(true);
+  });
 });
