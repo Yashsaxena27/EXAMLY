@@ -5,6 +5,8 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import swaggerUi from 'swagger-ui-express';
+import { openApiSpec } from './docs/openapi.js';
 import { requestContext } from './middleware/requestContext.js';
 import { apiLimiter } from './middleware/rateLimiters.js';
 import { createCsrfProtection } from './middleware/csrf.js';
@@ -74,6 +76,16 @@ app.use(cookieParser());
 app.use('/api', createCsrfProtection(configuredOrigins));
 
 app.use('/api/health', healthRoutes);
+app.get('/api/docs.json', (_req, res) => {
+  res.status(200).json(openApiSpec);
+});
+app.use(
+  '/api/docs',
+  swaggerUi.serve,
+  swaggerUi.setup(openApiSpec, {
+    customSiteTitle: 'EXAMLY API Documentation',
+  })
+);
 app.use('/api/auth', authRoutes);
 app.use('/api/exams', examRoutes);
 app.use('/api/history', historyRoutes);
