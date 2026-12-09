@@ -7,7 +7,8 @@ import {
   updateQuestion,
 } from '../controllers/adminController.js';
 import { authenticate, requireAdmin } from '../middleware/auth.js';
-import { validate } from '../middleware/validate.js';
+import { adminMutationLimiter } from '../middleware/rateLimiters.js';
+import { validate, validateObjectId } from '../middleware/validate.js';
 import {
   createQuestionSchema,
   updateQuestionSchema,
@@ -19,8 +20,24 @@ router.use(authenticate, requireAdmin);
 
 router.get('/dashboard', getAdminDashboard);
 router.get('/questions', listQuestions);
-router.post('/questions', validate(createQuestionSchema), createQuestion);
-router.patch('/questions/:id', validate(updateQuestionSchema), updateQuestion);
-router.delete('/questions/:id', deleteQuestion);
+router.post(
+  '/questions',
+  adminMutationLimiter,
+  validate(createQuestionSchema),
+  createQuestion
+);
+router.patch(
+  '/questions/:id',
+  validateObjectId('id'),
+  adminMutationLimiter,
+  validate(updateQuestionSchema),
+  updateQuestion
+);
+router.delete(
+  '/questions/:id',
+  validateObjectId('id'),
+  adminMutationLimiter,
+  deleteQuestion
+);
 
 export default router;

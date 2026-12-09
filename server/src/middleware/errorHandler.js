@@ -41,7 +41,16 @@ export function errorHandler(err, _req, res, _next) {
   const isProd = process.env.NODE_ENV === 'production';
 
   if (statusCode >= 500) {
-    console.error('[error]', err);
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        event: 'unhandled_api_error',
+        statusCode,
+        name: err.name || 'Error',
+        message: err.message || 'Internal server error',
+        ...(isProd ? {} : { stack: err.stack }),
+      })
+    );
   }
 
   res.status(statusCode).json({

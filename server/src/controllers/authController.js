@@ -1,7 +1,9 @@
 import User from '../models/User.js';
 import { AppError } from '../middleware/errorHandler.js';
 import {
+  CSRF_COOKIE_NAME,
   clearAuthCookie,
+  issueCsrfCookie,
   setAuthCookie,
   signAuthToken,
 } from '../utils/jwt.js';
@@ -74,7 +76,15 @@ export function logout(_req, res) {
 }
 
 export function getMe(req, res) {
+  if (!req.cookies?.[CSRF_COOKIE_NAME]) {
+    issueCsrfCookie(res);
+  }
   return res.status(200).json({
     user: serializeUser(req.user),
   });
+}
+
+export function getCsrfToken(req, res) {
+  const token = req.cookies?.[CSRF_COOKIE_NAME] || issueCsrfCookie(res);
+  return res.status(200).json({ csrfToken: token });
 }

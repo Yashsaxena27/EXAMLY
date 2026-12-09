@@ -9,6 +9,7 @@ export const registerSchema = z.object({
   email: z
     .string()
     .trim()
+    .max(254, 'Email cannot exceed 254 characters')
     .toLowerCase()
     .email('Please provide a valid email address'),
   password: z
@@ -21,7 +22,11 @@ export const loginSchema = z.object({
   email: z
     .string()
     .trim()
+    .max(254, 'Email cannot exceed 254 characters')
     .toLowerCase()
     .email('Please provide a valid email address'),
-  password: z.string().min(1, 'Password is required'),
+  password: z
+    .string()
+    .min(1, 'Password is required')
+    .max(128, 'Password cannot exceed 128 characters'),
 });

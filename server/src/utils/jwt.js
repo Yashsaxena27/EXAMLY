@@ -1,7 +1,9 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../middleware/errorHandler.js';
 
 export const AUTH_COOKIE_NAME = 'examly_token';
+export const CSRF_COOKIE_NAME = 'examly_csrf';
 
 const DEFAULT_EXPIRES_IN = '1d';
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -41,11 +43,16 @@ function parseMaxAgeMs(expiresIn) {
 
 export function signAuthToken(userId) {
   const expiresIn = process.env.JWT_EXPIRES_IN?.trim() || DEFAULT_EXPIRES_IN;
-  return jwt.sign({ sub: String(userId) }, getJwtSecret(), { expiresIn });
+  return jwt.sign({ sub: String(userId) }, getJwtSecret(), {
+    algorithm: 'HS256',
+    expiresIn,
+  });
 }
 
 export function verifyAuthToken(token) {
-  return jwt.verify(token, getJwtSecret());
+  return jwt.verify(token, getJwtSecret(), {
+    algorithms: ['HS256'],
+  });
 }
 
 export function getAuthCookieOptions() {
@@ -59,11 +66,31 @@ export function getAuthCookieOptions() {
   };
 }
 
+export function getCsrfCookieOptions() {
+  const expiresIn = process.env.JWT_EXPIRES_IN?.trim() || DEFAULT_EXPIRES_IN;
+  return {
+    httpOnly: false,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/',
+    maxAge: parseMaxAgeMs(expiresIn),
+  };
+}
+
+export function issueCsrfCookie(res) {
+  const csrfToken = crypto.randomBytes(32).toString('hex');
+  res.cookie(CSRF_COOKIE_NAME, csrfToken, getCsrfCookieOptions());
+  return csrfToken;
+}
+
 export function setAuthCookie(res, token) {
   res.cookie(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
+  return issueCsrfCookie(res);
 }
 
 export function clearAuthCookie(res) {
-  const { maxAge: _unused, ...clearOptions } = getAuthCookieOptions();
-  res.clearCookie(AUTH_COOKIE_NAME, clearOptions);
+  const { maxAge: _unusedAuth, ...clearAuthOptions } = getAuthCookieOptions();
+  const { maxAge: _unusedCsrf, ...clearCsrfOptions } = getCsrfCookieOptions();
+  res.clearCookie(AUTH_COOKIE_NAME, clearAuthOptions);
+  res.clearCookie(CSRF_COOKIE_NAME, clearCsrfOptions);
 }

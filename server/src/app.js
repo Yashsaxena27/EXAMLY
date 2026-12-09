@@ -6,6 +6,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { apiLimiter } from './middleware/rateLimiters.js';
+import { createCsrfProtection } from './middleware/csrf.js';
 import healthRoutes from './routes/healthRoutes.js';
 import authRoutes from './routes/authRoutes.js';
 import examRoutes from './routes/examRoutes.js';
@@ -19,8 +20,27 @@ const clientDistPath = path.resolve(__dirname, '../../client/dist');
 
 const app = express();
 
+app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(helmet());
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        fontSrc: ["'self'", 'data:'],
+        objectSrc: ["'none'"],
+        frameAncestors: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+    crossOriginEmbedderPolicy: false,
+  })
+);
 
 const isProduction = process.env.NODE_ENV === 'production';
 const configuredOrigins = (
@@ -31,9 +51,15 @@ const configuredOrigins = (
   .filter(Boolean);
 
 if (configuredOrigins.length > 0) {
+  const allowedOriginSet = new Set(configuredOrigins);
   app.use(
     cors({
-      origin: configuredOrigins.length === 1 ? configuredOrigins[0] : configuredOrigins,
+      origin(origin, callback) {
+        if (!origin || !allowedOriginSet.has(origin)) {
+          return callback(null, false);
+        }
+        return callback(null, true);
+      },
       credentials: true,
     })
   );
@@ -43,6 +69,7 @@ app.use('/api', apiLimiter);
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(cookieParser());
+app.use('/api', createCsrfProtection(configuredOrigins));
 
 app.use('/api/health', healthRoutes);
 app.use('/api/auth', authRoutes);

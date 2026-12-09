@@ -103,10 +103,10 @@ export async function listQuestions(req, res, next) {
     const searchParam =
       typeof req.query.search === 'string' ? req.query.search.trim() : '';
 
-    if (category && category !== 'all') {
+    if (category && category !== 'all' && category.length <= 60) {
       filter.category = category;
     }
-    if (difficulty && difficulty !== 'all') {
+    if (['easy', 'medium', 'hard'].includes(difficulty)) {
       filter.difficulty = difficulty;
     }
     if (isActiveParam === 'true') {
@@ -115,7 +115,8 @@ export async function listQuestions(req, res, next) {
       filter.isActive = false;
     }
     if (searchParam) {
-      const escaped = searchParam.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const boundedSearch = searchParam.slice(0, 200);
+      const escaped = boundedSearch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       filter.questionText = { $regex: escaped, $options: 'i' };
     }
 

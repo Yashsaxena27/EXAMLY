@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import { AppError } from './errorHandler.js';
 
 export function validate(schema, target = 'body') {
@@ -17,6 +18,16 @@ export function validate(schema, target = 'body') {
       req.body = result.data;
     } else {
       req.validated = { ...req.validated, [target]: result.data };
+    }
+    return next();
+  };
+}
+
+export function validateObjectId(paramName = 'id') {
+  return (req, _res, next) => {
+    const value = req.params?.[paramName];
+    if (typeof value !== 'string' || !mongoose.Types.ObjectId.isValid(value)) {
+      return next(new AppError('Invalid resource identifier', 400));
     }
     return next();
   };
