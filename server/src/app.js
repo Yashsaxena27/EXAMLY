@@ -92,7 +92,9 @@ app.use('/api/history', historyRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', notFoundHandler);
 
+const serveClientDisabled = process.env.SERVE_CLIENT === 'false';
 const shouldServeClient =
+  !serveClientDisabled &&
   (isProduction || process.env.SERVE_CLIENT === 'true') &&
   fs.existsSync(path.join(clientDistPath, 'index.html'));
 

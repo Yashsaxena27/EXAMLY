@@ -3,7 +3,7 @@
 ## Single-Origin Production Architecture
 
 Configured via [render.yaml](../render.yaml):
-- **Build Command:** `npm run install:all && npm run build`
+- **Build Command:** `npm --prefix client ci --include=dev && npm --prefix server ci --omit=dev && npm run build`
 - **Start Command:** `npm start`
 - **Health Check Path:** `/api/health`
 
@@ -15,6 +15,7 @@ When `NODE_ENV=production`, Express validates required configuration (`JWT_SECRE
 | --- | --- |
 | `NODE_ENV` | `production` |
 | `PORT` | Assigned by Render (`10000` in `render.yaml`) |
+| `SERVE_CLIENT` | `true` (serves `client/dist/` from Express; enabled automatically in `production` unless `false`) |
 | `MONGODB_URI` | Atlas SRV URI scoped to the `examly` database |
 | `MONGODB_DNS_SERVERS` | Optional; leave unset in Render/Linux production unless custom DNS is required |
 | `JWT_SECRET` | Random secret `>= 32` characters (`generateValue: true` in `render.yaml`) |
@@ -30,6 +31,8 @@ When `NODE_ENV=production`, Express validates required configuration (`JWT_SECRE
 
 ```bash
 npm --prefix server run seed:questions
+# or for school-level sample MCQs:
+# npm --prefix server run seed:school
 npm --prefix server run seed:admin
 ```
 
