@@ -467,9 +467,13 @@ export async function getStudentHistory(
 
   const [attempts, total, statsAgg] = await Promise.all([
     Attempt.find({ userId })
+      .select(
+        'status startedAt expiresAt submittedAt score correctCount wrongCount unansweredCount timeTakenSeconds createdAt questions.questionId'
+      )
       .sort({ createdAt: -1 })
       .skip((safePage - 1) * safeLimit)
-      .limit(safeLimit),
+      .limit(safeLimit)
+      .lean(),
     Attempt.countDocuments({ userId }),
     Attempt.aggregate([
       {

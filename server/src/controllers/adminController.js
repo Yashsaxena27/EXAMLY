@@ -44,6 +44,7 @@ export async function getAdminDashboard(_req, res, next) {
         },
       ]),
       Attempt.find({ status: 'submitted' })
+        .select('userId score submittedAt timeTakenSeconds questions.questionId')
         .sort({ submittedAt: -1 })
         .limit(8)
         .populate('userId', 'name email')

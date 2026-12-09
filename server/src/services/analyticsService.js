@@ -256,6 +256,9 @@ export async function getAdminAttemptAnalytics({
 
   const [attemptsRaw, total, dailyTrendAgg] = await Promise.all([
     Attempt.find(filter)
+      .select(
+        'userId status score timeTakenSeconds startedAt submittedAt questions.questionId'
+      )
       .sort({ createdAt: -1 })
       .skip((safePage - 1) * safeLimit)
       .limit(safeLimit)
@@ -327,7 +330,7 @@ export async function getStudentPerformanceAnalytics(userId) {
     await Promise.all([
       Attempt.find({ userId: userObjectId, status: 'submitted' })
         .sort({ submittedAt: 1 })
-        .select('score correctCount wrongCount unansweredCount timeTakenSeconds startedAt submittedAt questions')
+        .select('score correctCount wrongCount unansweredCount timeTakenSeconds startedAt submittedAt questions.questionId')
         .lean(),
       Attempt.countDocuments({ userId: userObjectId, status: 'in_progress' }),
       Attempt.aggregate([

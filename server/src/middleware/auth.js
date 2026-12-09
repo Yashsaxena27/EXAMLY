@@ -15,7 +15,7 @@ export async function authenticate(req, _res, next) {
       return next(new AppError('Invalid authentication session', 401));
     }
 
-    const user = await User.findById(decoded.sub);
+    const user = await User.findById(decoded.sub).lean();
     if (!user) {
       return next(new AppError('Account no longer exists', 401));
     }

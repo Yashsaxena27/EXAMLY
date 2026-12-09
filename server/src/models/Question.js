@@ -67,6 +67,7 @@ const questionSchema = new mongoose.Schema(
 );
 
 questionSchema.index({ isActive: 1, category: 1 });
+questionSchema.index({ createdAt: -1 });
 questionSchema.index({ seedKey: 1 }, { unique: true, sparse: true });
 
 const Question = mongoose.model('Question', questionSchema);
