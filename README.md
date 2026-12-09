@@ -179,22 +179,22 @@ flowchart LR
 
 ## Demo Credentials
 
-No default passwords are hardcoded in the repository or frontend source code.
+Use the evaluation credentials below on the [Live Demo (`https://examly-yb1h.onrender.com/login`)](https://examly-yb1h.onrender.com/login), or register a fresh student account via [`/register`](https://examly-yb1h.onrender.com/register).
 
-### Student Account (Local & Live Demo)
-- **Self-Registration:** Anyone (including evaluators) can create a student account directly at [`/register`](https://examly-yb1h.onrender.com/register) (`https://examly-yb1h.onrender.com/register`) using any valid name, email, and password (`>= 6` characters).
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| **Student** | `saxenayash1098@gmail.com` | `12345678` |
+| **Admin** | `admin@examly.demo` | `123456abc` |
 
-### Administrator Account (Local Seeding)
-- Configure admin credentials inside `server/.env` (`ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` >= `8` characters) and run:
+### Local Seeding (Fresh Database)
+- **Student Account:** Register directly on `/register` with any valid name, email, and password (`>= 6` characters).
+- **Administrator Account:** Configure `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` (`>= 8` characters) in `server/.env` and run:
 
 ```bash
 npm --prefix server run seed:admin
 ```
 
 - Verified in [`server/src/seeds/seedAdmin.js`](server/src/seeds/seedAdmin.js): creates the admin user or promotes the configured email if it already exists.
-
-### Production Demo Credentials
-- Production credentials for the live deployment (`https://examly-yb1h.onrender.com`) are injected via Render environment variables and seeded directly against MongoDB Atlas—they are intentionally omitted from GitHub. For internship evaluation, use the self-registration page for student testing or the separately provided evaluation admin credentials.
 
 ---
 
@@ -203,7 +203,7 @@ npm --prefix server run seed:admin
 Interactive **OpenAPI 3.0.3** documentation is built into the backend at `/api/docs` (raw JSON spec at `/api/docs.json`).
 
 <details>
-<summary><strong>View All Implemented API Endpoint Groups (24 Endpoints)</strong></summary>
+<summary><strong>View All Implemented API Endpoint Groups (28 Endpoints)</strong></summary>
 
 | Group | Method | Endpoint | Access | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
