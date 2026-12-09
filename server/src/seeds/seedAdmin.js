@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
+import { configureMongoDns } from '../config/db.js';
 import User from '../models/User.js';
 
 export async function seedAdmin({ name, email, password }) {
@@ -50,6 +51,7 @@ async function runCli() {
   }
 
   try {
+    configureMongoDns();
     await mongoose.connect(uri);
     const result = await seedAdmin({ name, email, password });
     console.log(`[seed:admin] Admin user (${result.email}): ${result.action}.`);

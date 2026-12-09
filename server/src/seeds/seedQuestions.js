@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { pathToFileURL } from 'node:url';
 import mongoose from 'mongoose';
+import { configureMongoDns } from '../config/db.js';
 import Question from '../models/Question.js';
 import { SEED_QUESTIONS } from './questionsData.js';
 
@@ -29,6 +30,7 @@ async function runCli() {
   }
 
   try {
+    configureMongoDns();
     await mongoose.connect(uri);
     const summary = await seedQuestions();
     console.log(
