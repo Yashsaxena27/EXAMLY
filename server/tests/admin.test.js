@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import Question from '../src/models/Question.js';
+import { SEED_QUESTIONS } from '../src/seeds/questionsData.js';
+import { validateSeedCatalog } from '../src/seeds/seedQuestions.js';
 import {
   clearTestDatabase,
   createAdminAgent,
@@ -21,14 +24,54 @@ describe('Admin APIs & Seeding', () => {
     await teardownTestDatabase();
   });
 
-  it('seeds at least 20 questions idempotently', async () => {
+  it('seeds at least 60 validated questions idempotently without overwriting admin-created records', async () => {
+    expect(SEED_QUESTIONS.length).toBeGreaterThanOrEqual(60);
+
+    // Create a custom administrator question first
+    const customQuestion = await Question.create({
+      questionText: 'Custom admin question preserved during seed runs?',
+      options: ['Option A', 'Option B', 'Option C', 'Option D'],
+      correctOptionIndex: 0,
+      explanation: 'Manually created questions must remain intact.',
+      category: 'Backend fundamentals',
+      difficulty: 'medium',
+      isActive: true,
+    });
+
     const firstRun = await seedQuestions();
-    expect(firstRun.totalCatalog).toBeGreaterThanOrEqual(20);
+    expect(firstRun.totalCatalog).toBeGreaterThanOrEqual(60);
     expect(firstRun.inserted).toBe(firstRun.totalCatalog);
+    expect(firstRun.updated).toBe(0);
+    expect(firstRun.unchanged).toBe(0);
 
     const secondRun = await seedQuestions();
     expect(secondRun.inserted).toBe(0);
+    expect(secondRun.updated).toBe(0);
+    expect(secondRun.unchanged).toBe(firstRun.totalCatalog);
     expect(secondRun.existing).toBe(firstRun.totalCatalog);
+
+    const totalInDb = await Question.countDocuments();
+    expect(totalInDb).toBe(firstRun.totalCatalog + 1);
+    const preserved = await Question.findById(customQuestion._id);
+    expect(preserved).not.toBeNull();
+  });
+
+  it('rejects malformed seed questions before database insertion', async () => {
+    expect(() =>
+      validateSeedCatalog([
+        {
+          seedKey: 'bad-01',
+          questionText: 'Short',
+          options: ['Same', 'Same', 'Other', 'Another'],
+          correctOptionIndex: 0,
+          explanation: 'Duplicate options',
+          category: 'JavaScript',
+          difficulty: 'easy',
+        },
+      ])
+    ).toThrow(/distinct/i);
+
+    expect(await Question.countDocuments()).toBe(0);
   });
 
   it('allows admins to create, list, update, and delete questions and computes real dashboard stats', async () => {

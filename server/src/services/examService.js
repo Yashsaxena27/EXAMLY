@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import Attempt from '../models/Attempt.js';
 import Question from '../models/Question.js';
@@ -5,6 +6,69 @@ import { AppError } from '../middleware/errorHandler.js';
 
 export const EXAM_QUESTION_COUNT = 10;
 export const EXAM_DURATION_MS = 10 * 60 * 1000;
+
+function shuffleArray(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(0, i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function selectBalancedQuestions(activeQuestions, count = EXAM_QUESTION_COUNT) {
+  const shuffled = shuffleArray(activeQuestions);
+  const byCategory = new Map();
+
+  for (const q of shuffled) {
+    const cat = q.category || 'General';
+    if (!byCategory.has(cat)) {
+      byCategory.set(cat, []);
+    }
+    byCategory.get(cat).push(q);
+  }
+
+  const selected = [];
+  const selectedIds = new Set();
+  const categories = shuffleArray([...byCategory.keys()]);
+
+  // First pass: pick one question per category to ensure topic diversity.
+  for (const cat of categories) {
+    if (selected.length >= count) break;
+    const candidate = byCategory.get(cat)?.shift();
+    if (candidate) {
+      const id = String(candidate._id);
+      if (!selectedIds.has(id)) {
+        selected.push(candidate);
+        selectedIds.add(id);
+      }
+    }
+  }
+
+  // Second pass: ensure difficulty diversity where available, then fill remaining slots.
+  const remaining = shuffled.filter((q) => !selectedIds.has(String(q._id)));
+  const presentDifficulties = new Set(selected.map((q) => q.difficulty || 'medium'));
+  for (const targetDiff of ['easy', 'medium', 'hard']) {
+    if (selected.length >= count) break;
+    if (!presentDifficulties.has(targetDiff)) {
+      const idx = remaining.findIndex((q) => q.difficulty === targetDiff);
+      if (idx !== -1) {
+        const [picked] = remaining.splice(idx, 1);
+        selected.push(picked);
+        selectedIds.add(String(picked._id));
+        presentDifficulties.add(targetDiff);
+      }
+    }
+  }
+
+  for (const q of remaining) {
+    if (selected.length >= count) break;
+    selected.push(q);
+    selectedIds.add(String(q._id));
+  }
+
+  return shuffleArray(selected);
+}
 
 export function isAttemptExpired(attempt, now = new Date()) {
   return now.getTime() >= new Date(attempt.expiresAt).getTime();
@@ -132,17 +196,21 @@ export async function startOrResumeExam(userId) {
     }
   }
 
-  const sampledQuestions = await Question.aggregate([
-    { $match: { isActive: true } },
-    { $sample: { size: EXAM_QUESTION_COUNT } },
-  ]);
+  const activeQuestions = await Question.find({ isActive: true })
+    .select('_id questionText options correctOptionIndex explanation category difficulty')
+    .lean();
 
-  if (sampledQuestions.length < EXAM_QUESTION_COUNT) {
+  if (activeQuestions.length < EXAM_QUESTION_COUNT) {
     throw new AppError(
       `At least ${EXAM_QUESTION_COUNT} active questions are required to start an examination`,
       400
     );
   }
+
+  const sampledQuestions = selectBalancedQuestions(
+    activeQuestions,
+    EXAM_QUESTION_COUNT
+  );
 
   const snapshots = sampledQuestions.map((q) => ({
     questionId: q._id,
@@ -150,6 +218,8 @@ export async function startOrResumeExam(userId) {
     options: [...q.options],
     correctOptionIndex: q.correctOptionIndex,
     explanation: q.explanation,
+    category: q.category || 'General',
+    difficulty: q.difficulty || 'medium',
     selectedOptionIndex: null,
   }));
 

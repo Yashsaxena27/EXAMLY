@@ -255,4 +255,24 @@ describe('Examination Engine & Security', () => {
       'COMPLETELY MODIFIED BANK QUESTION TEXT'
     );
   });
+
+  it('selects 10 unique questions distributed across categories and difficulty levels', async () => {
+    const { agent } = await registerStudentAgent({
+      email: 'balanced.student@example.com',
+    });
+
+    const startRes = await agent.post('/api/exams/start');
+    expect(startRes.status).toBe(201);
+    const questions = startRes.body.attempt.questions;
+    expect(questions).toHaveLength(10);
+
+    const uniqueIds = new Set(questions.map((q) => q.questionId));
+    expect(uniqueIds.size).toBe(10);
+
+    const attemptDoc = await Attempt.findById(startRes.body.attempt.id).lean();
+    const categories = new Set(attemptDoc.questions.map((q) => q.category));
+    const difficulties = new Set(attemptDoc.questions.map((q) => q.difficulty));
+    expect(categories.size).toBeGreaterThanOrEqual(6);
+    expect(difficulties.size).toBeGreaterThanOrEqual(2);
+  });
 });

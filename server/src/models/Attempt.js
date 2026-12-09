@@ -29,6 +29,16 @@ const attemptQuestionSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    category: {
+      type: String,
+      trim: true,
+      default: 'General',
+    },
+    difficulty: {
+      type: String,
+      enum: ['easy', 'medium', 'hard'],
+      default: 'medium',
+    },
     selectedOptionIndex: {
       type: Number,
       min: 0,

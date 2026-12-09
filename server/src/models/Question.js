@@ -55,6 +55,11 @@ const questionSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    seedKey: {
+      type: String,
+      trim: true,
+      maxlength: [80, 'Seed key cannot exceed 80 characters'],
+    },
   },
   {
     timestamps: true,
@@ -62,6 +67,7 @@ const questionSchema = new mongoose.Schema(
 );
 
 questionSchema.index({ isActive: 1, category: 1 });
+questionSchema.index({ seedKey: 1 }, { unique: true, sparse: true });
 
 const Question = mongoose.model('Question', questionSchema);
 
