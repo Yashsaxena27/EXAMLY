@@ -2,7 +2,8 @@ import Question from '../models/Question.js';
 import User from '../models/User.js';
 import Attempt from '../models/Attempt.js';
 import { AppError } from '../middleware/errorHandler.js';
-import { serializeAdminQuestion } from '../utils/serializers.js';
+import { queryAuditLogs, recordAuditEvent } from '../services/auditService.js';
+import { serializeAdminQuestion, serializeAuditLog } from '../utils/serializers.js';
 
 export async function getAdminDashboard(_req, res, next) {
   try {
@@ -164,6 +165,21 @@ export async function createQuestion(req, res, next) {
       isActive,
     });
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      eventType: 'ADMIN_QUESTION_CREATED',
+      action: 'admin.question.create',
+      resourceType: 'question',
+      resourceId: String(question._id),
+      outcome: 'success',
+      requestId: req.requestId,
+      metadata: {
+        category: question.category,
+        difficulty: question.difficulty,
+        isActive: question.isActive,
+      },
+    });
+
     return res.status(201).json({
       question: serializeAdminQuestion(question),
     });
@@ -201,6 +217,19 @@ export async function updateQuestion(req, res, next) {
       return next(new AppError('Question not found', 404));
     }
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      eventType: 'ADMIN_QUESTION_UPDATED',
+      action: 'admin.question.update',
+      resourceType: 'question',
+      resourceId: String(question._id),
+      outcome: 'success',
+      requestId: req.requestId,
+      metadata: {
+        updatedFields: Object.keys(updates),
+      },
+    });
+
     return res.status(200).json({
       question: serializeAdminQuestion(question),
     });
@@ -216,9 +245,45 @@ export async function deleteQuestion(req, res, next) {
       return next(new AppError('Question not found', 404));
     }
 
+    await recordAuditEvent({
+      actorId: req.user._id,
+      eventType: 'ADMIN_QUESTION_DELETED',
+      action: 'admin.question.delete',
+      resourceType: 'question',
+      resourceId: String(question._id),
+      outcome: 'success',
+      requestId: req.requestId,
+      metadata: {
+        category: question.category,
+        difficulty: question.difficulty,
+      },
+    });
+
     return res.status(200).json({
       message: 'Question deleted successfully',
       deletedId: String(question._id),
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getAuditLogs(req, res, next) {
+  try {
+    const { page, limit, eventType, action, outcome, from, to } = req.query;
+    const { logs, pagination } = await queryAuditLogs({
+      page,
+      limit,
+      eventType,
+      action,
+      outcome,
+      from,
+      to,
+    });
+
+    return res.status(200).json({
+      logs: logs.map(serializeAuditLog),
+      pagination,
     });
   } catch (error) {
     return next(error);

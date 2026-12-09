@@ -1,13 +1,21 @@
 import User from '../models/User.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { recordAuditEvent } from '../services/auditService.js';
 import {
+  AUTH_COOKIE_NAME,
   CSRF_COOKIE_NAME,
   clearAuthCookie,
   issueCsrfCookie,
   setAuthCookie,
   signAuthToken,
+  verifyAuthToken,
 } from '../utils/jwt.js';
 import { serializeUser } from '../utils/serializers.js';
+
+function getSafeEmailDomain(email) {
+  if (typeof email !== 'string' || !email.includes('@')) return null;
+  return email.split('@')[1]?.slice(0, 80) || null;
+}
 
 export async function register(req, res, next) {
   try {
@@ -30,6 +38,20 @@ export async function register(req, res, next) {
     const token = signAuthToken(user._id);
     setAuthCookie(res, token);
 
+    await recordAuditEvent({
+      actorId: user._id,
+      eventType: 'USER_REGISTERED',
+      action: 'auth.register',
+      resourceType: 'user',
+      resourceId: String(user._id),
+      outcome: 'success',
+      requestId: req.requestId,
+      metadata: {
+        role: user.role,
+        emailDomain: getSafeEmailDomain(user.email),
+      },
+    });
+
     return res.status(201).json({
       user: serializeUser(user),
     });
@@ -49,16 +71,54 @@ export async function login(req, res, next) {
 
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
+      await recordAuditEvent({
+        actorId: null,
+        eventType: 'LOGIN_FAILURE',
+        action: 'auth.login',
+        resourceType: 'auth_session',
+        outcome: 'failure',
+        requestId: req.requestId,
+        metadata: {
+          reason: 'user_not_found',
+          emailDomain: getSafeEmailDomain(email),
+        },
+      });
       return next(new AppError('Invalid email or password', 401));
     }
 
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      await recordAuditEvent({
+        actorId: user._id,
+        eventType: 'LOGIN_FAILURE',
+        action: 'auth.login',
+        resourceType: 'auth_session',
+        resourceId: String(user._id),
+        outcome: 'failure',
+        requestId: req.requestId,
+        metadata: {
+          reason: 'invalid_password',
+          emailDomain: getSafeEmailDomain(email),
+        },
+      });
       return next(new AppError('Invalid email or password', 401));
     }
 
     const token = signAuthToken(user._id);
     setAuthCookie(res, token);
+
+    await recordAuditEvent({
+      actorId: user._id,
+      eventType: 'LOGIN_SUCCESS',
+      action: 'auth.login',
+      resourceType: 'auth_session',
+      resourceId: String(user._id),
+      outcome: 'success',
+      requestId: req.requestId,
+      metadata: {
+        role: user.role,
+      },
+    });
 
     return res.status(200).json({
       user: serializeUser(user),
@@ -68,8 +128,30 @@ export async function login(req, res, next) {
   }
 }
 
-export function logout(_req, res) {
+export async function logout(req, res) {
+  let actorId = null;
+  const token = req.cookies?.[AUTH_COOKIE_NAME];
+  if (token) {
+    try {
+      const decoded = verifyAuthToken(token);
+      if (decoded?.sub) actorId = decoded.sub;
+    } catch {
+      actorId = null;
+    }
+  }
+
   clearAuthCookie(res);
+
+  await recordAuditEvent({
+    actorId,
+    eventType: 'LOGOUT',
+    action: 'auth.logout',
+    resourceType: 'auth_session',
+    resourceId: actorId ? String(actorId) : null,
+    outcome: 'success',
+    requestId: req.requestId,
+  });
+
   return res.status(200).json({
     message: 'Logged out successfully',
   });

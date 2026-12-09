@@ -5,6 +5,7 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { requestContext } from './middleware/requestContext.js';
 import { apiLimiter } from './middleware/rateLimiters.js';
 import { createCsrfProtection } from './middleware/csrf.js';
 import healthRoutes from './routes/healthRoutes.js';
@@ -22,6 +23,7 @@ const app = express();
 
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+app.use(requestContext);
 app.use(
   helmet({
     contentSecurityPolicy: {

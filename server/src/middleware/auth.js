@@ -1,4 +1,5 @@
 import User from '../models/User.js';
+import { recordAuditEvent } from '../services/auditService.js';
 import { AUTH_COOKIE_NAME, verifyAuthToken } from '../utils/jwt.js';
 import { AppError } from './errorHandler.js';
 
@@ -29,8 +30,21 @@ export async function authenticate(req, _res, next) {
   }
 }
 
-export function requireAdmin(req, _res, next) {
+export async function requireAdmin(req, _res, next) {
   if (!req.user || req.user.role !== 'admin') {
+    await recordAuditEvent({
+      actorId: req.user?._id || null,
+      eventType: 'ACCESS_DENIED',
+      action: 'admin.access_denied',
+      resourceType: 'route',
+      resourceId: req.originalUrl?.split('?')[0] || null,
+      outcome: 'denied',
+      requestId: req.requestId,
+      metadata: {
+        method: req.method,
+        role: req.user?.role || 'anonymous',
+      },
+    });
     return next(new AppError('Administrator access required', 403));
   }
   return next();

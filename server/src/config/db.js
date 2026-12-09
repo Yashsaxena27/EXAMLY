@@ -4,6 +4,7 @@ import mongoose from 'mongoose';
 import User from '../models/User.js';
 import Question from '../models/Question.js';
 import Attempt from '../models/Attempt.js';
+import AuditLog from '../models/AuditLog.js';
 
 const READY_STATES = {
   0: 'disconnected',
@@ -128,6 +129,7 @@ export async function connectDB() {
       User.syncIndexes(),
       Question.syncIndexes(),
       Attempt.syncIndexes(),
+      AuditLog.syncIndexes(),
     ]);
     console.log(`[db] MongoDB connected: ${conn.connection.host}`);
     return { configured: true, connected: true };

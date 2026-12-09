@@ -12,7 +12,7 @@ export function notFoundHandler(req, _res, next) {
   next(new AppError(`Route not found: ${req.method} ${req.originalUrl}`, 404));
 }
 
-export function errorHandler(err, _req, res, _next) {
+export function errorHandler(err, req, res, _next) {
   let statusCode = err.statusCode || 500;
   let message = err.message || 'Internal server error';
   let details = err.details;
@@ -45,6 +45,7 @@ export function errorHandler(err, _req, res, _next) {
       JSON.stringify({
         level: 'error',
         event: 'unhandled_api_error',
+        requestId: req?.requestId || null,
         statusCode,
         name: err.name || 'Error',
         message: err.message || 'Internal server error',
@@ -56,6 +57,7 @@ export function errorHandler(err, _req, res, _next) {
   res.status(statusCode).json({
     status: 'error',
     message: isProd && statusCode >= 500 ? 'Internal server error' : message,
+    ...(req?.requestId ? { requestId: req.requestId } : {}),
     ...(details ? { details } : {}),
     ...(!isProd && statusCode >= 500 && err.stack ? { stack: err.stack } : {}),
   });

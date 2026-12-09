@@ -8,7 +8,8 @@ import {
 export async function startExam(req, res, next) {
   try {
     const { resumed, attempt } = await examService.startOrResumeExam(
-      req.user._id
+      req.user._id,
+      { requestId: req.requestId }
     );
     return res.status(resumed ? 200 : 201).json({
       resumed,
@@ -22,7 +23,9 @@ export async function startExam(req, res, next) {
 export async function getActiveExam(req, res, next) {
   try {
     const { activeAttempt, autoSubmittedAttemptId } =
-      await examService.getActiveExam(req.user._id);
+      await examService.getActiveExam(req.user._id, {
+        requestId: req.requestId,
+      });
     return res.status(200).json({
       activeAttempt: activeAttempt
         ? serializeActiveAttempt(activeAttempt, new Date())
@@ -39,7 +42,8 @@ export async function getExamAttempt(req, res, next) {
   try {
     const attempt = await examService.getAttemptById(
       req.params.attemptId,
-      req.user._id
+      req.user._id,
+      { requestId: req.requestId }
     );
 
     if (attempt.status === 'submitted') {
@@ -71,7 +75,8 @@ export async function saveAnswer(req, res, next) {
     const saved = await examService.saveAnswerAtomic(
       req.params.attemptId,
       req.user._id,
-      req.body
+      req.body,
+      { requestId: req.requestId }
     );
     return res.status(200).json(saved);
   } catch (error) {
@@ -84,7 +89,7 @@ export async function submitExam(req, res, next) {
     const { attempt } = await examService.finalizeAttemptAtomic(
       req.params.attemptId,
       req.user._id,
-      { isAutoExpiry: false }
+      { isAutoExpiry: false, requestId: req.requestId }
     );
     return res.status(200).json({
       result: serializeAttemptResult(attempt),
@@ -98,7 +103,8 @@ export async function getExamResult(req, res, next) {
   try {
     const attempt = await examService.getAttemptResult(
       req.params.attemptId,
-      req.user._id
+      req.user._id,
+      { requestId: req.requestId }
     );
     return res.status(200).json({
       result: serializeAttemptResult(attempt),
@@ -115,7 +121,7 @@ export async function getHistory(req, res, next) {
 
     const { attempts, pagination, stats } = await examService.getStudentHistory(
       req.user._id,
-      { page, limit }
+      { page, limit, requestId: req.requestId }
     );
 
     return res.status(200).json({

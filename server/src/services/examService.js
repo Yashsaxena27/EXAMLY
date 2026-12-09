@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import Attempt from '../models/Attempt.js';
 import Question from '../models/Question.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { recordAuditEvent } from './auditService.js';
 
 export const EXAM_QUESTION_COUNT = 10;
 export const EXAM_DURATION_MS = 10 * 60 * 1000;
@@ -114,10 +115,24 @@ function computeAttemptMetrics(attempt, submittedAt) {
   };
 }
 
+async function denyAttemptAccess(userId, attemptId, action, message, requestId) {
+  await recordAuditEvent({
+    actorId: userId,
+    eventType: 'ACCESS_DENIED',
+    action,
+    resourceType: 'exam_attempt',
+    resourceId: String(attemptId),
+    outcome: 'denied',
+    requestId,
+    metadata: { reason: 'ownership_mismatch' },
+  });
+  throw new AppError(message, 403);
+}
+
 export async function finalizeAttemptAtomic(
   attemptId,
   userId,
-  { isAutoExpiry = false } = {}
+  { isAutoExpiry = false, requestId = 'system' } = {}
 ) {
   const MAX_CAS_ATTEMPTS = 5;
 
@@ -127,9 +142,12 @@ export async function finalizeAttemptAtomic(
       throw new AppError('Examination attempt not found', 404);
     }
     if (String(attempt.userId) !== String(userId)) {
-      throw new AppError(
+      await denyAttemptAccess(
+        userId,
+        attempt._id,
+        'exam.submit_denied',
         'You are not authorized to access this examination attempt',
-        403
+        requestId
       );
     }
 
@@ -164,6 +182,20 @@ export async function finalizeAttemptAtomic(
     );
 
     if (updated) {
+      await recordAuditEvent({
+        actorId: userId,
+        eventType: isAutoExpiry ? 'EXAM_AUTO_SUBMITTED' : 'EXAM_SUBMITTED',
+        action: isAutoExpiry ? 'exam.auto_submit' : 'exam.submit',
+        resourceType: 'exam_attempt',
+        resourceId: String(updated._id),
+        outcome: 'success',
+        requestId,
+        metadata: {
+          score: updated.score,
+          totalQuestions: updated.questions.length,
+          timeTakenSeconds: updated.timeTakenSeconds,
+        },
+      });
       return { attempt: updated, alreadySubmitted: false };
     }
   }
@@ -174,23 +206,23 @@ export async function finalizeAttemptAtomic(
   );
 }
 
-async function expireActiveAttemptIfNeeded(attempt, userId) {
+async function expireActiveAttemptIfNeeded(attempt, userId, requestId = 'system') {
   if (!attempt) return null;
   if (attempt.status === 'in_progress' && isAttemptExpired(attempt)) {
     const { attempt: finalized } = await finalizeAttemptAtomic(
       attempt._id,
       userId,
-      { isAutoExpiry: true }
+      { isAutoExpiry: true, requestId }
     );
     return { expired: true, attempt: finalized };
   }
   return { expired: false, attempt };
 }
 
-export async function startOrResumeExam(userId) {
+export async function startOrResumeExam(userId, { requestId = 'system' } = {}) {
   const existing = await Attempt.findOne({ userId, status: 'in_progress' });
   if (existing) {
-    const checked = await expireActiveAttemptIfNeeded(existing, userId);
+    const checked = await expireActiveAttemptIfNeeded(existing, userId, requestId);
     if (!checked.expired) {
       return { resumed: true, attempt: checked.attempt };
     }
@@ -234,6 +266,18 @@ export async function startOrResumeExam(userId) {
       startedAt,
       expiresAt,
     });
+    await recordAuditEvent({
+      actorId: userId,
+      eventType: 'EXAM_STARTED',
+      action: 'exam.start',
+      resourceType: 'exam_attempt',
+      resourceId: String(attempt._id),
+      outcome: 'success',
+      requestId,
+      metadata: {
+        questionCount: snapshots.length,
+      },
+    });
     return { resumed: false, attempt };
   } catch (error) {
     if (error.code === 11000) {
@@ -249,13 +293,13 @@ export async function startOrResumeExam(userId) {
   }
 }
 
-export async function getActiveExam(userId) {
+export async function getActiveExam(userId, { requestId = 'system' } = {}) {
   const existing = await Attempt.findOne({ userId, status: 'in_progress' });
   if (!existing) {
     return { activeAttempt: null, autoSubmittedAttemptId: null };
   }
 
-  const checked = await expireActiveAttemptIfNeeded(existing, userId);
+  const checked = await expireActiveAttemptIfNeeded(existing, userId, requestId);
   if (checked.expired) {
     return {
       activeAttempt: null,
@@ -266,35 +310,46 @@ export async function getActiveExam(userId) {
   return { activeAttempt: checked.attempt, autoSubmittedAttemptId: null };
 }
 
-export async function getAttemptById(attemptId, userId) {
-  const attempt = await Attempt.findById(attemptId);
-  if (!attempt) {
-    throw new AppError('Examination attempt not found', 404);
-  }
-  if (String(attempt.userId) !== String(userId)) {
-    throw new AppError(
-      'You are not authorized to access this examination attempt',
-      403
-    );
-  }
-
-  const checked = await expireActiveAttemptIfNeeded(attempt, userId);
-  return checked.attempt;
-}
-
-export async function saveAnswerAtomic(
+export async function getAttemptById(
   attemptId,
   userId,
-  { questionId, selectedOptionIndex }
+  { requestId = 'system' } = {}
 ) {
   const attempt = await Attempt.findById(attemptId);
   if (!attempt) {
     throw new AppError('Examination attempt not found', 404);
   }
   if (String(attempt.userId) !== String(userId)) {
-    throw new AppError(
+    await denyAttemptAccess(
+      userId,
+      attempt._id,
+      'exam.attempt_read_denied',
+      'You are not authorized to access this examination attempt',
+      requestId
+    );
+  }
+
+  const checked = await expireActiveAttemptIfNeeded(attempt, userId, requestId);
+  return checked.attempt;
+}
+
+export async function saveAnswerAtomic(
+  attemptId,
+  userId,
+  { questionId, selectedOptionIndex },
+  { requestId = 'system' } = {}
+) {
+  const attempt = await Attempt.findById(attemptId);
+  if (!attempt) {
+    throw new AppError('Examination attempt not found', 404);
+  }
+  if (String(attempt.userId) !== String(userId)) {
+    await denyAttemptAccess(
+      userId,
+      attempt._id,
+      'exam.answer_update_denied',
       'You are not authorized to modify this examination attempt',
-      403
+      requestId
     );
   }
   if (attempt.status !== 'in_progress') {
@@ -303,7 +358,10 @@ export async function saveAnswerAtomic(
 
   const now = new Date();
   if (isAttemptExpired(attempt, now)) {
-    await finalizeAttemptAtomic(attempt._id, userId, { isAutoExpiry: true });
+    await finalizeAttemptAtomic(attempt._id, userId, {
+      isAutoExpiry: true,
+      requestId,
+    });
     throw new AppError(
       'Examination time has expired and the attempt was automatically submitted',
       409
@@ -338,7 +396,10 @@ export async function saveAnswerAtomic(
   if (!updated) {
     const latest = await Attempt.findById(attempt._id);
     if (latest && latest.status === 'in_progress' && isAttemptExpired(latest)) {
-      await finalizeAttemptAtomic(latest._id, userId, { isAutoExpiry: true });
+      await finalizeAttemptAtomic(latest._id, userId, {
+        isAutoExpiry: true,
+        requestId,
+      });
     }
     throw new AppError(
       'Unable to save answer because the examination is no longer active',
@@ -354,15 +415,22 @@ export async function saveAnswerAtomic(
   };
 }
 
-export async function getAttemptResult(attemptId, userId) {
+export async function getAttemptResult(
+  attemptId,
+  userId,
+  { requestId = 'system' } = {}
+) {
   const attempt = await Attempt.findById(attemptId);
   if (!attempt) {
     throw new AppError('Examination attempt not found', 404);
   }
   if (String(attempt.userId) !== String(userId)) {
-    throw new AppError(
+    await denyAttemptAccess(
+      userId,
+      attempt._id,
+      'exam.result_read_denied',
       'You are not authorized to access this examination result',
-      403
+      requestId
     );
   }
 
@@ -371,7 +439,7 @@ export async function getAttemptResult(attemptId, userId) {
       const { attempt: finalized } = await finalizeAttemptAtomic(
         attempt._id,
         userId,
-        { isAutoExpiry: true }
+        { isAutoExpiry: true, requestId }
       );
       return finalized;
     }
@@ -384,12 +452,15 @@ export async function getAttemptResult(attemptId, userId) {
   return attempt;
 }
 
-export async function getStudentHistory(userId, { page = 1, limit = 10 } = {}) {
+export async function getStudentHistory(
+  userId,
+  { page = 1, limit = 10, requestId = 'system' } = {}
+) {
   const activeAttempt = await Attempt.findOne({
     userId,
     status: 'in_progress',
   });
-  await expireActiveAttemptIfNeeded(activeAttempt, userId);
+  await expireActiveAttemptIfNeeded(activeAttempt, userId, requestId);
 
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(50, Math.max(1, Number(limit) || 10));

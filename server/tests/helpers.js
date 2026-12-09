@@ -5,6 +5,7 @@ import app from '../src/app.js';
 import User from '../src/models/User.js';
 import Question from '../src/models/Question.js';
 import Attempt from '../src/models/Attempt.js';
+import AuditLog from '../src/models/AuditLog.js';
 import { seedQuestions } from '../src/seeds/seedQuestions.js';
 import { seedAdmin } from '../src/seeds/seedAdmin.js';
 
@@ -21,6 +22,7 @@ export async function setupTestDatabase() {
     User.syncIndexes(),
     Question.syncIndexes(),
     Attempt.syncIndexes(),
+    AuditLog.syncIndexes(),
   ]);
 }
 
@@ -29,6 +31,7 @@ export async function clearTestDatabase() {
     Attempt.deleteMany({}),
     Question.deleteMany({}),
     User.deleteMany({}),
+    AuditLog.collection.deleteMany({}),
   ]);
 }
 

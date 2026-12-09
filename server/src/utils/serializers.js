@@ -119,3 +119,31 @@ export function serializeHistoryItem(attempt) {
     createdAt: attempt.createdAt,
   };
 }
+
+export function serializeAuditLog(entry) {
+  const actor =
+    entry.actorId && typeof entry.actorId === 'object' && entry.actorId._id
+      ? {
+          id: String(entry.actorId._id),
+          name: entry.actorId.name,
+          email: entry.actorId.email,
+          role: entry.actorId.role,
+        }
+      : entry.actorId
+        ? { id: String(entry.actorId) }
+        : null;
+
+  return {
+    id: String(entry._id),
+    actorId: actor ? actor.id : null,
+    actor,
+    eventType: entry.eventType,
+    action: entry.action,
+    resourceType: entry.resourceType,
+    resourceId: entry.resourceId || null,
+    outcome: entry.outcome,
+    requestId: entry.requestId,
+    timestamp: entry.timestamp,
+    metadata: entry.metadata || {},
+  };
+}

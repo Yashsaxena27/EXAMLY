@@ -3,6 +3,7 @@ import {
   createQuestion,
   deleteQuestion,
   getAdminDashboard,
+  getAuditLogs,
   listQuestions,
   updateQuestion,
 } from '../controllers/adminController.js';
@@ -19,6 +20,7 @@ const router = Router();
 router.use(authenticate, requireAdmin);
 
 router.get('/dashboard', getAdminDashboard);
+router.get('/audit-logs', getAuditLogs);
 router.get('/questions', listQuestions);
 router.post(
   '/questions',
